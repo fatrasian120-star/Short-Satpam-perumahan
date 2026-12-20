@@ -66,7 +66,13 @@ jobs:
         run: |
           S=$(( ${{ matrix.chunk }} * CHUNK )); E=$(( S + CHUNK - 1 ))
           echo "frame $S - $E"
-          node work/kit/cartoon/make.mjs work/proj/scene.js work/frames --range $S-$E
+          # Chrome kadang gagal start di runner (flaky) -> coba sampai 4x
+          for try in 1 2 3 4; do
+            rm -rf work/frames
+            if node work/kit/cartoon/make.mjs work/proj/scene.js work/frames --range $S-$E; then ok=1; break; fi
+            echo "::warning::percobaan $try gagal, ulangi 10 detik lagi"; pkill -f chrome || true; sleep 10
+          done
+          test "${ok:-0}" = 1
       - name: Jadikan potongan video (tanpa B-frame, GOP 1 detik, supaya bisa disambung tanpa encode ulang)
         run: |
           S=$(( ${{ matrix.chunk }} * CHUNK ))
